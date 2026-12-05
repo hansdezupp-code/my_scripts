@@ -4,16 +4,18 @@ $profiles = netsh wlan show profiles | Select-String -Pattern ':\s*(.*)' | ForEa
 $results = @()
 # Loop through each profile and get its password
 foreach ($name in $profiles) {
-    # Skip empty lines and service headers
-    if ($name -and $name -notmatch 'Profiles|Users|Group') {
+    # Skip empty lines (headers usually don't have a colon followed by text in this format)
+    if ($name -and $name.Length -gt 0 -and $name -ne '--------') {
         $detail = netsh wlan show profile name="$name" key=clear
-        $passwordLine = $detail | Select-String "Key Content"
+        
+        # Look for the password line (supports both English and Russian Windows)
+        $passwordLine = $detail | Select-String "Key Content|Содержимое ключа"
         
         if ($passwordLine) {
             # Extract the password after the colon
             $password = ($passwordLine -split ':', 2)[1].Trim()
         } else {
-            $password = "No password (open network or no rights)"
+            $password = "N/A"
         }
         
         # Add result to the array
@@ -23,7 +25,7 @@ foreach ($name in $profiles) {
         }
     }
 }
-# Output the result as a nice table
+# Output the result as a table
 $results | Format-Table -AutoSize
-# (Optional) Save to a file on the desktop
+# Save to a file on the desktop
 $results | Out-File "$env:USERPROFILE\Desktop\wifi_passwords.txt" -Encoding UTF8
