@@ -1,33 +1,29 @@
-# Получаем список всех сохранённых профилей Wi-Fi
+# Get the list of all saved Wi-Fi profiles
 $profiles = netsh wlan show profiles | Select-String -Pattern ':\s*(.*)' | ForEach-Object { $_.Matches.Groups[1].Value.Trim() }
-
-# Создаём пустой массив для результатов
+# Create an empty array for results
 $results = @()
-
-# Перебираем каждый профиль и получаем его пароль
+# Loop through each profile and get its password
 foreach ($name in $profiles) {
-    # Пропускаем пустые строки и служебные заголовки
-    if ($name -and $name -notmatch 'Профили|Пользовател|Групповой') {
+    # Skip empty lines and service headers
+    if ($name -and $name -notmatch 'Profiles|Users|Group') {
         $detail = netsh wlan show profile name="$name" key=clear
-        $passwordLine = $detail | Select-String "Содержимое ключа|Key Content"
+        $passwordLine = $detail | Select-String "Key Content"
         
         if ($passwordLine) {
-            # Извлекаем пароль после двоеточия
+            # Extract the password after the colon
             $password = ($passwordLine -split ':', 2)[1].Trim()
         } else {
-            $password = "Нет пароля (открытая сеть или нет прав)"
+            $password = "No password (open network or no rights)"
         }
         
-        # Добавляем результат в массив
+        # Add result to the array
         $results += [PSCustomObject]@{
-            'Сеть' = $name
-            'Пароль' = $password
+            'Network' = $name
+            'Password' = $password
         }
     }
 }
-
-# Выводим результат в виде красивой таблицы
+# Output the result as a nice table
 $results | Format-Table -AutoSize
-
-# (Опционально) Сохраняем в файл на рабочем столе
+# (Optional) Save to a file on the desktop
 $results | Out-File "$env:USERPROFILE\Desktop\wifi_passwords.txt" -Encoding UTF8
